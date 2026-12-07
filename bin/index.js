@@ -1,186 +1,115 @@
 #!/usr/bin/env node
 
-import path from "path";
-import fs from "fs-extra";
-import { execa } from "execa";
 import chalk from "chalk";
-import { fileURLToPath } from "url";
-import { appJsxContent, serverCode, dbConfig } from "./Code/sample_code.js";
+import { createRequire } from "module";
+import { scaffoldProject } from "./lib/scaffold.js";
+import {
+  listRemoteComponents,
+  addRemoteComponent,
+  showRemotePrompt,
+} from "./lib/registry.js";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const require = createRequire(import.meta.url);
+const pkg = require("../package.json");
 
-const appName = process.argv[2];
+const args = process.argv.slice(2);
 
-if (!appName) {
-  console.log(chalk.red("Please provide a project name"));
-  console.log(chalk.gray("Usage: npx krito my-app"));
-  process.exit(1);
+function printHelp() {
+  console.log(`
+${chalk.cyan.bold(`Krito CLI v${pkg.version}`)} — Full-Stack Scaffolder & Live UI Component Registry
+${chalk.gray("Website: https://www.krito.in/  ·  Author: Satyam Rana (https://www.satyamrana.in/)")}
+
+${chalk.bold("Project Scaffolding:")}
+  ${chalk.cyan("krito <project-name>")}                 Scaffold full-stack app (frontend + backend)
+  ${chalk.cyan("krito <project-name> --frontend")}      Scaffold frontend only (Vite + React + Tailwind v4 + SEO)
+  ${chalk.cyan("krito <project-name> --backend")}       Scaffold backend only (Express + MongoDB + Helmet)
+  ${chalk.cyan("krito . [--frontend | --backend]")}     Scaffold inside the current directory
+
+${chalk.bold("Live Component Registry (auto-synced with https://www.krito.in, zero npm updates):")}
+  ${chalk.cyan("krito list [--category <slug>]")}       List all live components from krito.in
+  ${chalk.cyan("krito add <slug> [--dir <path>]")}      Download a component directly into your project
+  ${chalk.cyan("krito prompt <slug>")}                  Print the AI Agent Prompt for Cursor / Claude / Copilot
+
+${chalk.bold("Options:")}
+  ${chalk.cyan("-f, --frontend")}                       Frontend-only scaffolding mode
+  ${chalk.cyan("-b, --backend")}                        Backend-only scaffolding mode
+  ${chalk.cyan("-v, --version")}                        Show CLI version
+  ${chalk.cyan("-h, --help")}                           Show this help menu
+`);
 }
 
-const appPath = path.join(process.cwd(), appName);
-const frontendPath = path.join(appPath, "frontend");
-const backendPath = path.join(appPath, "backend");
+function getFlagValue(argv, flag) {
+  const idx = argv.indexOf(flag);
+  if (idx === -1 || idx + 1 >= argv.length) return undefined;
+  return argv[idx + 1];
+}
 
-const setupApp = async () => {
+async function main() {
+  if (args.length === 0 || args.includes("--help") || args.includes("-h")) {
+    printHelp();
+    return;
+  }
+
+  if (args.includes("--version") || args.includes("-v")) {
+    console.log(`krito v${pkg.version}`);
+    return;
+  }
+
+  const command = args[0];
+
   try {
-    console.log(
-      chalk.cyan(`\nKicking off krito for: ${chalk.bold(appName)}\n`)
-    );
-    await fs.ensureDir(appPath);
-
-    // Frontend - Vite + React + Tailwind
-    console.log(chalk.green("Setting up Vite + React frontend..."));
-    await execa(
-      "npm",
-      ["create", "vite@latest", "frontend", "--", "--template", "react"],
-      {
-        cwd: appPath,
-        stdio: "inherit",
-      }
-    );
-
-    console.log(chalk.blue("Installing frontend dependencies..."));
-    await execa("npm", ["install"], { cwd: frontendPath, stdio: "inherit" });
-
-    console.log(chalk.magenta("Installing Tailwind CSS..."));
-    await execa("npm", ["install", "-D", "tailwindcss", "@tailwindcss/vite"], {
-      cwd: frontendPath,
-      stdio: "inherit",
-    });
-
-    // Update vite.config.js to include Tailwind plugin
-    const viteConfigPath = path.join(frontendPath, "vite.config.js");
-    let viteConfig = await fs.readFile(viteConfigPath, "utf8");
-
-    // Add tailwindcss import and plugin
-    if (!viteConfig.includes("@tailwindcss/vite")) {
-      viteConfig = viteConfig.replace(
-        "import { defineConfig } from 'vite'",
-        "import { defineConfig } from 'vite'\nimport tailwindcss from '@tailwindcss/vite'"
-      );
-
-      // Add tailwindcss to plugins array
-      if (viteConfig.includes("plugins: [")) {
-        viteConfig = viteConfig.replace(
-          "plugins: [",
-          "plugins: [\n    tailwindcss(),"
-        );
-      } else {
-        viteConfig = viteConfig.replace(
-          "export default defineConfig({",
-          "export default defineConfig({\n  plugins: [tailwindcss()],"
-        );
-      }
-
-      await fs.writeFile(viteConfigPath, viteConfig);
+    if (command === "list" || command === "components") {
+      const category = getFlagValue(args, "--category") || getFlagValue(args, "-c");
+      const search = getFlagValue(args, "--search") || getFlagValue(args, "-s");
+      await listRemoteComponents({ category, search });
+      return;
     }
 
-    // Create src/index.css with new Tailwind import
-    const styleCSS = `@import "tailwindcss";`;
-    // Modify existing index.css to include Tailwind import at the top
-    const indexCssPath = path.join(frontendPath, "src", "index.css");
-    const tailwindImports = `@import "tailwindcss";`;
-    await fs.outputFile(indexCssPath, tailwindImports);
+    if (command === "add") {
+      const slug = args[1];
+      const targetDir = getFlagValue(args, "--dir") || getFlagValue(args, "-d");
+      await addRemoteComponent(slug, { targetDir });
+      return;
+    }
 
-    // install react-router-dom
-    console.log(chalk.magenta("Installing react-router-dom..."));
-    await execa("npm", ["install", "react-router-dom"], {
-      cwd: frontendPath,
-      stdio: "inherit",
-    });
+    if (command === "prompt") {
+      const slug = args[1];
+      await showRemotePrompt(slug);
+      return;
+    }
 
-    // Install Axios
-    console.log(chalk.magenta("Installing Axios..."));
-    await execa("npm", ["install", "axios"], {
-      cwd: frontendPath,
-      stdio: "inherit",
-    });
+    // Support both `krito my-app --frontend` and `krito create my-app --frontend`
+    const projectArg = command === "create" ? args[1] : command;
+    if (!projectArg || projectArg.startsWith("-")) {
+      console.log(chalk.red("Please provide a project name or '.'"));
+      printHelp();
+      process.exit(1);
+    }
 
-    // Install Lucide-React
-    console.log(chalk.magenta("Installing Lucide-React..."));
-    await execa("npm", ["install", "lucide-react"], {
-      cwd: frontendPath,
-      stdio: "inherit",
-    });
+    const isFrontendOnly = args.includes("--frontend") || args.includes("-f");
+    const isBackendOnly = args.includes("--backend") || args.includes("-b");
 
-    // Create frontend .env file
-    const frontendEnvContent = `VITE_API_URL=http://localhost:5000
-VITE_APP_NAME=${appName}
-`;
-    await fs.writeFile(path.join(frontendPath, ".env"), frontendEnvContent);
+    if (isFrontendOnly && isBackendOnly) {
+      console.log(
+        chalk.red("Choose either --frontend or --backend, or omit both for full-stack.")
+      );
+      process.exit(1);
+    }
 
-    // Update App.jsx with enhanced krito content
-    await fs.writeFile(
-      path.join(frontendPath, "src", "App.jsx"),
-      appJsxContent
-    );
+    const mode = isFrontendOnly
+      ? "frontend"
+      : isBackendOnly
+        ? "backend"
+        : "fullstack";
 
-    // Backend - Express + Folders + .env
-    console.log(chalk.green("\nSetting up Express backend..."));
-    await fs.ensureDir(backendPath);
-
-    // Create backend structure
-    await fs.ensureDir(path.join(backendPath, "routes"));
-    await fs.ensureDir(path.join(backendPath, "models"));
-    await fs.ensureDir(path.join(backendPath, "controllers"));
-    await fs.ensureDir(path.join(backendPath, "config"));
-
-    // .env file
-    const envContent = `PORT=5000
-MONGO_URI=mongodb://localhost:27017/krito
-`;
-    await fs.writeFile(path.join(backendPath, ".env"), envContent);
-
-    // dbConfig.js
-
-    await fs.outputFile(
-      path.join(backendPath, "config", "dbConfig.js"),
-      dbConfig
-    );
-
-    // server.js
-
-    await fs.outputFile(path.join(backendPath, "server.js"), serverCode);
-
-    // Create package.json with ES6 modules
-    const serverPackageJson = {
-      name: `${appName}-backend`,
-      version: "1.0.0",
-      type: "module",
-      main: "server.js",
-      scripts: {
-        start: "node server.js",
-        dev: "nodemon server.js",
-      },
-      dependencies: {},
-    };
-    await fs.outputFile(
-      path.join(backendPath, "package.json"),
-      JSON.stringify(serverPackageJson, null, 2)
-    );
-
-    // backend dependencies
-    console.log(chalk.blue("Installing backend dependencies: express, cors, mongoose, dotenv..."));
-    await execa("npm", ["install", "express", "cors", "mongoose", "dotenv"], {
-      cwd: backendPath,
-      stdio: "inherit",
-    });
-
-    await execa("npm", ["install", "-D", "nodemon"], {
-      cwd: backendPath,
-      stdio: "inherit",
-    });
-
-    // Success Message
-    console.log(chalk.greenBright("\nkrito fullstack setup complete!\n"));
-    console.log(chalk.yellow(`cd ${appName}/frontend && npm run dev`));
-    console.log(chalk.yellow(`cd ${appName}/backend && npm run dev`));
-    console.log(chalk.magentaBright(`\nYou're ready to build! — krito\n`));
+    await scaffoldProject(projectArg, mode);
   } catch (err) {
-    console.error(chalk.red("Setup failed:\n"), err);
+    console.error(chalk.red(`\nError: ${err.message || err}`));
+    if (err.hint) {
+      console.log(chalk.gray(`Hint: ${err.hint}`));
+    }
     process.exit(1);
   }
-};
+}
 
-setupApp();
+main();

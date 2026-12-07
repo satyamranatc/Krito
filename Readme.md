@@ -1,115 +1,76 @@
-# Krito
+# Krito CLI ⚡
 
-**Krito** is a full-stack CLI scaffolding tool that kickstarts modern web apps with an optimized developer experience.
+**Krito** (`v2.2.0`) is a modern scaffolding CLI and live UI component registry for React, Tailwind CSS v4, Express.js, and MongoDB.
 
-It sets up a project with:
-
-- **Frontend**: Vite + React + Tailwind CSS + React Router + Axios + Lucide React
-- **Backend**: Express.js + MongoDB (via Mongoose) + Dotenv + CORS + Modular Structure
-- **Dev Tools**: Nodemon (for backend development)
-
-Created by **Satyam Rana**, Krito helps you avoid repetitive setup and dive straight into building.
+- **Official Website:** [https://www.krito.in/](https://www.krito.in/)
+- **Creator:** [Satyam Rana](https://www.satyamrana.in/) — *Curiosity is the real compiler.*
 
 ---
 
-## Features
+## What's New in v2.2.0
 
-- Instant full-stack project setup with one command
-- Clean folder structure with `frontend` and `backend`
-- Pre-configured Tailwind CSS and Vite plugin integration
-- React Router and Axios pre-installed
-- Express server setup with routing, controllers, models, and config
-- MongoDB integration via Mongoose
-- .env files for both frontend and backend
-- Development-ready tooling like Nodemon
-- Zero configuration required
+- **Frontend-Only Scaffolding (`--frontend`):** Vite + React + Tailwind CSS v4 + React Router + Axios + Lucide React + built-in **SEO best practices** (`index.html` Open Graph/Twitter/canonical tags, `robots.txt`, `sitemap.xml`).
+- **Backend-Only Scaffolding (`--backend`):** Modular Express.js + MongoDB/Mongoose + **Helmet** security headers + CORS + Dotenv + Nodemon + `GET /health` + graceful `SIGINT`/`SIGTERM` shutdown.
+- **Full-Stack Scaffolding (default):** Both `frontend/` and `backend/` in one command with automatic rollback on error or `Ctrl+C`.
+- **Live Component Registry (`krito list`, `krito add`, `krito prompt`):** Automatically pulls new components published on [https://www.krito.in/](https://www.krito.in/) — **no npm update required** whenever new components are added!
 
 ---
 
 ## Installation
 
 ```bash
-npm install -g Krito
-````
-
+npm install -g krito
+```
 
 ---
 
-## Usage
+## Scaffolding Commands
 
 ```bash
-Krito my-app
-```
+# Full-stack MERN app (frontend + backend)
+krito my-app
 
-This creates a new full-stack app named `my-app`.
+# Frontend only (Vite + React + Tailwind v4 + SEO)
+krito my-frontend --frontend
 
----
+# Backend only (Express + MongoDB + Helmet + Healthcheck)
+krito my-api --backend
 
-## Project Structure
-
-```
-my-app/
-├── frontend/       # React + Vite + Tailwind + React Router + Axios + Lucide
-│   ├── src/
-│   ├── App.jsx
-│   ├── main.jsx
-│   ├── index.css
-│   ├── vite.config.js
-│   └── .env
-├── backend/        # Express + MongoDB + CORS + Dotenv + Mongoose
-│   ├── server.js
-│   ├── routes/
-│   ├── models/
-│   ├── controllers/
-│   ├── config/dbConfig.js
-│   └── .env
+# Scaffold directly inside the current directory
+krito .
+krito . --frontend
+krito . --backend
 ```
 
 ---
 
-## Technologies Used
+## Live Component Registry (Zero npm Updates)
 
-### Frontend
-
-* [Vite](https://vitejs.dev/)
-* [React](https://react.dev/)
-* [Tailwind CSS](https://tailwindcss.com/)
-* [React Router DOM](https://reactrouter.com/)
-* [Axios](https://axios-http.com/)
-* [Lucide React](https://lucide.dev/)
-
-### Backend
-
-* [Express.js](https://expressjs.com/)
-* [Mongoose](https://mongoosejs.com/) (MongoDB ORM)
-* [Dotenv](https://www.npmjs.com/package/dotenv)
-* [CORS](https://www.npmjs.com/package/cors)
-* [Nodemon](https://nodemon.io/) (Dev tool)
-
----
-
-## Getting Started
+Whenever a new component is published on [krito.in](https://www.krito.in/components), it is immediately available in the CLI:
 
 ```bash
-# Start frontend
-cd my-app/frontend
-npm run dev
+# List all live components from krito.in
+krito list
+krito list --category overlays
 
-# Start backend
-cd my-app/backend
-npm run dev
+# Download any component directly into src/components/krito/
+krito add button
+krito add dialog --dir src/ui
+
+# Print the ready-to-paste AI Agent Prompt for Cursor / Claude / Copilot
+krito prompt dialog
 ```
+
+---
+
+## Requirements
+
+- **Node.js** `>= 18`
+- **npm** `>= 8`
+- **MongoDB** (for backend database)
 
 ---
 
 ## License
 
-ISC
-
----
-
-## Author
-
-**Satyam Rana**
-Curiosity is the real compiler.
-
+ISC — Created by **[Satyam Rana](https://www.satyamrana.in/)**.

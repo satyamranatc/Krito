@@ -1,26 +1,55 @@
 {
   "name": "krito",
-  "version": "1.0.1",
-  "description": "Scaffold modern full-stack apps with React, Tailwind, Express, and MongoDB — instantly.",
-  "main": "index.js",
+  "version": "2.2.0",
+  "description": "Scaffold frontend-only, backend-only, or full-stack MERN apps (Vite, React, Tailwind v4, Express, MongoDB) with SEO defaults and live UI components synced from krito.in.",
+  "main": "bin/index.js",
   "type": "module",
   "bin": {
     "krito": "bin/index.js"
   },
- "scripts": {},
+  "files": [
+    "bin/",
+    "Readme.md"
+  ],
+  "homepage": "https://www.krito.in/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/satyamranatc/Krito.git"
+  },
+  "bugs": {
+    "url": "https://github.com/satyamranatc/Krito/issues"
+  },
+  "scripts": {
+    "start": "node bin/index.js --help"
+  },
   "keywords": [
+    "krito",
+    "krito-cli",
     "vite",
     "react",
     "tailwind",
+    "tailwindcss",
     "express",
-    "fullstack",
-    "cli",
-    "krito",
     "mongodb",
-    "Satyam Rana",
-    "The Prime Step"
+    "mongoose",
+    "mern",
+    "fullstack",
+    "frontend",
+    "backend",
+    "cli",
+    "scaffold",
+    "generator",
+    "boilerplate",
+    "starter",
+    "ui-components",
+    "ai-prompts",
+    "seo",
+    "satyam-rana"
   ],
-  "author": "Satyam Rana",
+  "author": {
+    "name": "Satyam Rana",
+    "url": "https://www.satyamrana.in/"
+  },
   "license": "ISC",
   "dependencies": {
     "chalk": "^5.4.1",
@@ -28,6 +57,6 @@
     "fs-extra": "^11.3.0"
   },
   "engines": {
-    "node": ">=16"
+    "node": ">=18"
   }
 }
