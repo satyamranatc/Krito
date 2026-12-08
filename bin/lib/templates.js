@@ -1,7 +1,8 @@
-export function createSeoIndexHtml(appName) {
+export function createSeoIndexHtml(appName, useTypeScript = false) {
   const title = appName
     .replace(/[-_]+/g, " ")
     .replace(/\b\w/g, (c) => c.toUpperCase());
+  const entry = useTypeScript ? "/src/main.tsx" : "/src/main.jsx";
 
   return `<!doctype html>
 <html lang="en">
@@ -36,7 +37,7 @@ export function createSeoIndexHtml(appName) {
   </head>
   <body class="bg-white text-slate-900 antialiased">
     <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
+    <script type="module" src="${entry}"></script>
   </body>
 </html>
 `;
@@ -81,10 +82,27 @@ build/
 `;
 }
 
-export function createStarterAppJsx(appName) {
+export function createStarterApp(appName, { hasSonner = false } = {}) {
+  const sonnerImport = hasSonner
+    ? `import { Toaster, toast } from "sonner";\n`
+    : "";
+  const sonnerJsx = hasSonner
+    ? `\n      <Toaster position="bottom-right" richColors />`
+    : "";
+  const toastButton = hasSonner
+    ? `
+          <button
+            type="button"
+            onClick={() => toast.success("Krito is ready to ship!")}
+            className="inline-flex h-11 items-center gap-2 rounded-full border border-teal-600/20 bg-teal-50 px-5 text-sm font-medium text-teal-800 transition hover:bg-teal-100"
+          >
+            Test Toast
+          </button>`
+    : "";
+
   return `import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { ArrowRight, Layers, Terminal } from "lucide-react";
-
+${sonnerImport}
 function HomePage() {
   return (
     <main className="min-h-dvh bg-white text-slate-900">
@@ -116,7 +134,7 @@ function HomePage() {
           >
             Browse Krito Components
             <ArrowRight className="h-4 w-4" />
-          </a>
+          </a>${toastButton}
           <div className="inline-flex h-11 items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-5 font-mono text-sm text-slate-700">
             <Terminal className="h-4 w-4 text-teal-600" />
             <span>krito list</span>
@@ -129,7 +147,7 @@ function HomePage() {
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter>${sonnerJsx}
       <Routes>
         <Route path="/" element={<HomePage />} />
       </Routes>
@@ -139,11 +157,25 @@ export default function App() {
 `;
 }
 
-export const SERVER_JS_TEMPLATE = `import express from "express";
+export function createServerJs({
+  hasRateLimit = false,
+  hasMorgan = false,
+} = {}) {
+  const rateLimitImport = hasRateLimit
+    ? `import rateLimit from "express-rate-limit";\n`
+    : "";
+  const morganImport = hasMorgan ? `import morgan from "morgan";\n` : "";
+
+  const rateLimitUse = hasRateLimit
+    ? `\napp.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 100, standardHeaders: true, legacyHeaders: false }));`
+    : "";
+  const morganUse = hasMorgan ? `\napp.use(morgan("dev"));` : "";
+
+  return `import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import dotenv from "dotenv";
-import { connectDB } from "./config/dbConfig.js";
+${rateLimitImport}${morganImport}import { connectDB } from "./config/dbConfig.js";
 import healthRoutes from "./routes/healthRoutes.js";
 
 dotenv.config();
@@ -152,7 +184,7 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 
 // Security & Core Middleware
-app.use(helmet());
+app.use(helmet());${rateLimitUse}${morganUse}
 app.use(
   cors({
     origin: process.env.CLIENT_URL || "http://localhost:5173",
@@ -201,6 +233,7 @@ const startServer = async () => {
 
 startServer();
 `;
+}
 
 export const DB_CONFIG_TEMPLATE = `import mongoose from "mongoose";
 

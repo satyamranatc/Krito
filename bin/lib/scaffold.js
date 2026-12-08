@@ -2,13 +2,14 @@ import path from "path";
 import fs from "fs-extra";
 import { execa } from "execa";
 import chalk from "chalk";
+import * as p from "@clack/prompts";
 import {
   createSeoIndexHtml,
   createRobotsTxt,
   createSitemapXml,
   createGitignore,
-  createStarterAppJsx,
-  SERVER_JS_TEMPLATE,
+  createStarterApp,
+  createServerJs,
   DB_CONFIG_TEMPLATE,
   HEALTH_ROUTE_TEMPLATE,
 } from "./templates.js";
@@ -31,36 +32,51 @@ export function validateProjectName(name) {
   return { valid: true };
 }
 
-async function setupFrontend(targetDir, appName) {
-  console.log(chalk.cyan("\n→ Setting up Vite + React + Tailwind v4 frontend..."));
+async function setupFrontend(
+  targetDir,
+  appName,
+  { useTypeScript = true, frontendTools = [], extraFrontendPackages = [] } = {}
+) {
+  const s = p.spinner();
   const parentDir = path.dirname(targetDir);
   const folderName = path.basename(targetDir);
+  const viteTemplate = useTypeScript ? "react-ts" : "react";
 
   await fs.ensureDir(parentDir);
 
+  s.start(`Creating Vite + React (${useTypeScript ? "TypeScript" : "JS"}) app...`);
   await execa(
     "npm",
-    ["create", "vite@latest", folderName, "--", "--template", "react"],
-    { cwd: parentDir, stdio: "inherit" }
+    ["create", "vite@latest", folderName, "--", "--template", viteTemplate],
+    { cwd: parentDir, stdio: "pipe" }
   );
+  s.stop("Vite + React scaffolded.");
 
-  console.log(
-    chalk.blue("→ Installing frontend packages (Tailwind v4, Router, Axios, Lucide)...")
+  const baseDeps = ["react-router-dom", "axios", "lucide-react"];
+  const extraDeps = [...extraFrontendPackages];
+  if (frontendTools.includes("motion")) extraDeps.push("motion");
+  if (frontendTools.includes("sonner")) extraDeps.push("sonner");
+  if (frontendTools.includes("zustand")) extraDeps.push("zustand");
+
+  const uniqueDeps = Array.from(new Set([...baseDeps, ...extraDeps]));
+
+  s.start(
+    `Installing Tailwind CSS v4 + ${uniqueDeps.join(", ")}...`
   );
-  await execa("npm", ["install"], { cwd: targetDir, stdio: "inherit" });
-  await execa(
-    "npm",
-    ["install", "react-router-dom", "axios", "lucide-react"],
-    { cwd: targetDir, stdio: "inherit" }
-  );
-  await execa(
-    "npm",
-    ["install", "-D", "tailwindcss", "@tailwindcss/vite"],
-    { cwd: targetDir, stdio: "inherit" }
-  );
+  await execa("npm", ["install"], { cwd: targetDir, stdio: "pipe" });
+  await execa("npm", ["install", ...uniqueDeps], {
+    cwd: targetDir,
+    stdio: "pipe",
+  });
+  await execa("npm", ["install", "-D", "tailwindcss", "@tailwindcss/vite"], {
+    cwd: targetDir,
+    stdio: "pipe",
+  });
+  s.stop("Frontend dependencies installed.");
 
   // Configure Tailwind Vite plugin
-  const viteConfigPath = path.join(targetDir, "vite.config.js");
+  const viteConfigName = useTypeScript ? "vite.config.ts" : "vite.config.js";
+  const viteConfigPath = path.join(targetDir, viteConfigName);
   if (await fs.pathExists(viteConfigPath)) {
     let viteConfig = await fs.readFile(viteConfigPath, "utf8");
     if (!viteConfig.includes("@tailwindcss/vite")) {
@@ -79,13 +95,14 @@ async function setupFrontend(targetDir, appName) {
   }
 
   // Tailwind v4 entry + SEO-ready index.html, robots.txt, sitemap.xml
+  const appExt = useTypeScript ? "tsx" : "jsx";
   await fs.outputFile(
     path.join(targetDir, "src", "index.css"),
     `@import "tailwindcss";\n`
   );
   await fs.outputFile(
     path.join(targetDir, "index.html"),
-    createSeoIndexHtml(appName)
+    createSeoIndexHtml(appName, useTypeScript)
   );
   await fs.outputFile(
     path.join(targetDir, "public", "robots.txt"),
@@ -96,8 +113,8 @@ async function setupFrontend(targetDir, appName) {
     createSitemapXml()
   );
   await fs.outputFile(
-    path.join(targetDir, "src", "App.jsx"),
-    createStarterAppJsx(appName)
+    path.join(targetDir, "src", `App.${appExt}`),
+    createStarterApp(appName, { hasSonner: frontendTools.includes("sonner") })
   );
 
   const frontendEnv = `VITE_API_URL=http://localhost:5000\nVITE_APP_NAME=${appName}\n`;
@@ -105,17 +122,30 @@ async function setupFrontend(targetDir, appName) {
   await fs.outputFile(path.join(targetDir, ".env.example"), frontendEnv);
 }
 
-async function setupBackend(targetDir, appName) {
-  console.log(
-    chalk.cyan("\n→ Setting up Express + MongoDB/Mongoose + Helmet backend...")
-  );
+async function setupBackend(
+  targetDir,
+  appName,
+  { backendTools = [], extraBackendPackages = [] } = {}
+) {
+  const s = p.spinner();
   await fs.ensureDir(targetDir);
 
   for (const sub of ["routes", "models", "controllers", "middleware", "config"]) {
     await fs.ensureDir(path.join(targetDir, sub));
   }
 
-  const backendEnv = `PORT=5000\nCLIENT_URL=http://localhost:5173\nMONGO_URI=mongodb://localhost:27017/${appName}\n`;
+  const hasRateLimit =
+    backendTools.includes("rate-limit") ||
+    extraBackendPackages.includes("express-rate-limit");
+  const hasMorgan =
+    backendTools.includes("morgan") || extraBackendPackages.includes("morgan");
+  const hasZod =
+    backendTools.includes("zod") || extraBackendPackages.includes("zod");
+  const hasAuth =
+    backendTools.includes("auth") ||
+    extraBackendPackages.includes("jsonwebtoken");
+
+  const backendEnv = `PORT=5000\nCLIENT_URL=http://localhost:5173\nMONGO_URI=mongodb://localhost:27017/${appName}\n${hasAuth ? "JWT_SECRET=replace-with-strong-secret\n" : ""}`;
   await fs.outputFile(path.join(targetDir, ".env"), backendEnv);
   await fs.outputFile(path.join(targetDir, ".env.example"), backendEnv);
   await fs.outputFile(
@@ -126,7 +156,10 @@ async function setupBackend(targetDir, appName) {
     path.join(targetDir, "routes", "healthRoutes.js"),
     HEALTH_ROUTE_TEMPLATE
   );
-  await fs.outputFile(path.join(targetDir, "server.js"), SERVER_JS_TEMPLATE);
+  await fs.outputFile(
+    path.join(targetDir, "server.js"),
+    createServerJs({ hasRateLimit, hasMorgan })
+  );
 
   const pkg = {
     name: `${appName}-backend`,
@@ -143,24 +176,37 @@ async function setupBackend(targetDir, appName) {
     `${JSON.stringify(pkg, null, 2)}\n`
   );
 
-  console.log(
-    chalk.blue("→ Installing backend packages (express, cors, helmet, mongoose, dotenv)...")
-  );
-  await execa(
-    "npm",
-    ["install", "express", "cors", "helmet", "mongoose", "dotenv"],
-    { cwd: targetDir, stdio: "inherit" }
-  );
+  const deps = ["express", "cors", "helmet", "mongoose", "dotenv", ...extraBackendPackages];
+  if (hasRateLimit) deps.push("express-rate-limit");
+  if (hasMorgan) deps.push("morgan");
+  if (hasZod) deps.push("zod");
+  if (hasAuth) deps.push("jsonwebtoken", "bcryptjs");
+
+  const uniqueDeps = Array.from(new Set(deps));
+
+  s.start(`Installing backend packages (${uniqueDeps.join(", ")})...`);
+  await execa("npm", ["install", ...uniqueDeps], { cwd: targetDir, stdio: "pipe" });
   await execa("npm", ["install", "-D", "nodemon"], {
     cwd: targetDir,
-    stdio: "inherit",
+    stdio: "pipe",
   });
+  s.stop("Backend dependencies installed.");
 }
 
-export async function scaffoldProject(projectArg, mode = "fullstack") {
+export async function scaffoldProject(
+  projectArg,
+  {
+    mode = "fullstack",
+    useTypeScript = true,
+    frontendTools = [],
+    backendTools = [],
+    extraFrontendPackages = [],
+    extraBackendPackages = [],
+  } = {}
+) {
   const check = validateProjectName(projectArg);
   if (!check.valid) {
-    console.log(chalk.red(`Invalid project name: ${check.reason}`));
+    p.cancel(`Invalid project name: ${check.reason}`);
     process.exit(1);
   }
 
@@ -174,75 +220,79 @@ export async function scaffoldProject(projectArg, mode = "fullstack") {
 
   const rollback = async () => {
     if (createdNewRoot && (await fs.pathExists(appPath))) {
-      console.log(chalk.yellow("\nRolling back partial setup..."));
+      p.log.warn("Rolling back partial setup...");
       await fs.remove(appPath);
     }
   };
 
   const onSigInt = async () => {
-    console.log(chalk.yellow("\nSetup cancelled (SIGINT)."));
     await rollback();
+    p.cancel("Setup cancelled.");
     process.exit(130);
   };
   process.once("SIGINT", onSigInt);
 
   try {
-    console.log(
-      chalk.cyan(
-        `\nKrito ⚡ Scaffolding ${chalk.bold(mode)} app: ${chalk.bold(appName)}\n`
-      )
-    );
     await fs.ensureDir(appPath);
     await fs.outputFile(path.join(appPath, ".gitignore"), createGitignore());
 
     if (mode === "frontend") {
       await setupFrontend(
         isCurrentDir ? path.join(appPath, "frontend") : appPath,
-        appName
+        appName,
+        { useTypeScript, frontendTools, extraFrontendPackages }
       );
     } else if (mode === "backend") {
       await setupBackend(
         isCurrentDir ? path.join(appPath, "backend") : appPath,
-        appName
+        appName,
+        { backendTools, extraBackendPackages }
       );
     } else {
-      await setupFrontend(path.join(appPath, "frontend"), appName);
-      await setupBackend(path.join(appPath, "backend"), appName);
+      await setupFrontend(path.join(appPath, "frontend"), appName, {
+        useTypeScript,
+        frontendTools,
+        extraFrontendPackages,
+      });
+      await setupBackend(path.join(appPath, "backend"), appName, {
+        backendTools,
+        extraBackendPackages,
+      });
     }
 
     process.off("SIGINT", onSigInt);
 
-    console.log(chalk.greenBright(`\n✓ Krito ${mode} setup complete!\n`));
+    const nextSteps = [];
     if (mode === "frontend") {
-      console.log(
-        chalk.yellow(
-          isCurrentDir
-            ? "  cd frontend && npm run dev"
-            : `  cd ${projectArg} && npm run dev`
-        )
+      nextSteps.push(
+        isCurrentDir
+          ? "cd frontend && npm run dev"
+          : `cd ${projectArg} && npm run dev`
       );
     } else if (mode === "backend") {
-      console.log(
-        chalk.yellow(
-          isCurrentDir
-            ? "  cd backend && npm run dev"
-            : `  cd ${projectArg} && npm run dev`
-        )
+      nextSteps.push(
+        isCurrentDir
+          ? "cd backend && npm run dev"
+          : `cd ${projectArg} && npm run dev`
       );
     } else {
       const prefix = isCurrentDir ? "" : `${projectArg}/`;
-      console.log(chalk.yellow(`  cd ${prefix}frontend && npm run dev`));
-      console.log(chalk.yellow(`  cd ${prefix}backend && npm run dev`));
+      nextSteps.push(`cd ${prefix}frontend && npm run dev`);
+      nextSteps.push(`cd ${prefix}backend && npm run dev`);
     }
-    console.log(
-      chalk.gray(
-        `\nPull live UI components anytime (no npm update needed): ${chalk.cyan("krito list")} or ${chalk.cyan("krito add <slug>")}\n`
-      )
+    nextSteps.push("");
+    nextSteps.push("Pull live UI components anytime (no npm update needed):");
+    nextSteps.push("krito list");
+    nextSteps.push("krito add <slug>");
+
+    p.note(nextSteps.join("\n"), `Krito ${mode} setup complete`);
+    p.outro(
+      `${chalk.cyan("Ready to build!")} Docs & live components: ${chalk.underline("https://www.krito.in/")}`
     );
   } catch (err) {
     process.off("SIGINT", onSigInt);
-    console.error(chalk.red("\nSetup failed:"), err.message || err);
     await rollback();
+    p.cancel(`Setup failed: ${err.message || err}`);
     process.exit(1);
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "krito",
-  "version": "2.2.0",
+  "version": "2.4.0",
   "description": "Scaffold frontend-only, backend-only, or full-stack MERN apps (Vite, React, Tailwind v4, Express, MongoDB) with SEO defaults and live UI components synced from krito.in.",
   "main": "bin/index.js",
   "type": "module",
@@ -52,6 +52,7 @@
   },
   "license": "ISC",
   "dependencies": {
+    "@clack/prompts": "^1.9.0",
     "chalk": "^5.4.1",
     "execa": "^9.6.0",
     "fs-extra": "^11.3.0"
