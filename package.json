@@ -1,7 +1,7 @@
 {
   "name": "krito",
   "version": "2.4.0",
-  "description": "Scaffold frontend-only, backend-only, or full-stack MERN apps (Vite, React, Tailwind v4, Express, MongoDB) with SEO defaults and live UI components synced from krito.in.",
+  "description": "Krito by Satyam Rana — Scaffold frontend, backend, or full-stack MERN apps (Vite, React, Tailwind v4, Express, MongoDB) with Krito Studio visual picker, SEO defaults, and live UI components from krito.in.",
   "main": "bin/index.js",
   "type": "module",
   "bin": {
@@ -25,6 +25,10 @@
   "keywords": [
     "krito",
     "krito-cli",
+    "krito-ui",
+    "krito-studio",
+    "satyam-rana",
+    "satyamrana",
     "vite",
     "react",
     "tailwind",
@@ -42,9 +46,12 @@
     "boilerplate",
     "starter",
     "ui-components",
+    "react-toastify",
+    "sonner",
+    "radix-ui",
     "ai-prompts",
     "seo",
-    "satyam-rana"
+    "vscode-extension"
   ],
   "author": {
     "name": "Satyam Rana",
